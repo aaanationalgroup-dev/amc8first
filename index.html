@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- Mandatory for mobile responsiveness -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- PWA-like Meta Tags for full-screen and app behavior on mobile -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AMC 8 Review">
+
+    <title>AMC 8 Review in Topics</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load MathJax for beautiful LaTeX equation rendering -->
+    <script type="text/javascript" id="MathJax-script" async
+        src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js">
+    </script>
+    <!-- MathJax Configuration -->
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    <style>
+        /* Custom Styles for Aesthetics and Mobile Responsiveness */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray background */
+        }
+        /* Crucial: Ensure the app takes full viewport height for mobile experience */
+        .min-h-screen-fix {
+            min-height: 100vh;
+        }
+        /* Container adapted for mobile, full width with maximum constraint */
+        .container {
+            width: 100%;
+            max-width: 900px; 
+            padding: 0 1rem;
+        }
+        /* Primary button: used for main actions like Next Question/Start (Always Blue) */
+        .btn-primary {
+            @apply bg-blue-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition duration-300 ease-in-out hover:bg-blue-700 transform hover:scale-105;
+        }
+        /* Secondary button: used for supporting actions like Show Solution/Skip */
+        .btn-secondary {
+            @apply bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded-xl transition duration-300 ease-in-out hover:bg-gray-300;
+        }
+        .card {
+            /* Mobile-first design: full width, generous padding */
+            @apply bg-white p-6 sm:p-8 rounded-2xl shadow-2xl border border-blue-100 w-full;
+        }
+        .option-button:hover {
+            box-shadow: 0 0 10px rgba(66, 153, 225, 0.5);
+            transform: translateY(-2px);
+        }
+        .math-text {
+            font-size: 1.1rem;
+            line-height: 1.8;
+        }
+        .selected-option {
+            background-color: #2563eb !important; /* Darker blue for selection */
+            color: white !important;
+        }
+        /* Hide content until MathJax is done rendering (or timeout) */
+        #app {
+            opacity: 1; /* Default to 1, opacity will be set to 0 only when MathJax is needed */
+            transition: opacity 0.5s;
+        }
+        
+        /* Specific element to hold the reading text, allowing it to update without flashing the whole page */
+        #reading-text {
+            transition: opacity 0.3s;
+        }
+    </style>
+</head>
+<body class="min-h-screen-fix flex items-center justify-center p-2 sm:p-4">
+    <div id="app" class="container mx-auto">
+        <!-- Content will be rendered here by JavaScript -->
+    </div>
+
+    <script>
+        // --- 1. GAME DATA (English) ---
+
+        const motivationalText = [
+            "Welcome, young scholars, to the review session for the AMC 8 competition! This is more than just a math contest; it is a declaration of your ambition.",
+            "You must understand that in the world’s most powerful financial centers, such as the Manhattan Financial Center, the highest income earners are not traders or traditional bankers—they are **Mathematical Algorithm Engineers** and Quantitative Analysts. These individuals harness deep mathematical principles to design and code the high-frequency trading models, risk assessment algorithms, and complex financial forecasting tools that govern trillions of dollars globally. Their abstract quantitative skills translate directly into the highest economic value.",
+            "The pattern is identical in the massive technology sector. Look at giants like **Huawei**, **Apple**, and **Google**, as well as the crucial fields of insurance, software development, and telecommunications. The absolute highest-paid roles are consistently occupied by mathematical algorithm experts. These people are the true engine of innovation. Similarly, the top echelon of talent in the burgeoning Artificial Intelligence (AI) industry—the core AI scientists—are fundamentally mathematicians. They use differential geometry, linear algebra, and advanced probability theory to build the learning models that define our future. Their ability to solve complex problems with mathematical elegance is what sets them apart.",
+            "The mastery of mathematics is paramount, and the impact of early mathematical acceleration is immense, especially here in Great Neck. Consider the achievements at Great Neck South Middle School, where over twenty students annually achieve a perfect score on the Regents Algebra 1 exam while still in middle school. These students are granted a crucial advantage in high school: they skip the regular Physics track and proceed directly into AP Physics, effectively saving an entire year of study. Likewise, in mathematics, they bypass Pre-Calculus to immediately jump into AP Calculus. This significant acceleration in both Math and Science sets the trajectory for their entire high school career, profoundly influencing their selection of college courses and, ultimately, their choice of university and major.",
+            "Your goal is not merely to pass, but to **lead**. You must strive to enter the Honor Classes and maintain a pace that keeps your mathematical knowledge at least two years ahead of the standard curriculum. This is the difference between blending in and standing out. The AMC 8 competition is a powerful mechanism for self-selection, a project that allows you to distinguish yourselves from the vast majority of ordinary students. You must view yourselves as being on a higher, more demanding path. This is a commitment to tireless effort and self-improvement. You must cultivate the drive to become an exceptional, standout individual. Let us begin this journey of rigorous learning!",
+        ];
+
+        const exampleData = [
+            {
+                title: "Example Problem 1",
+                problem: "In a school, $\\frac{3}{5}$ of the boys join a sports team, and $\\frac{1}{4}$ of the girls join the same team. In the team, exactly $\\frac{2}{3}$ of the members are boys. What is the minimum possible total number of students in the school?",
+                steps: [
+                    "Let $B$ be the number of boys and $G$ be the number of girls.",
+                    "Boys in the team: $B_T = \\frac{3}{5}B$. Girls in the team: $G_T = \\frac{1}{4}G$.",
+                    "Ratio condition: $\\frac{B_T}{B_T + G_T} = \\frac{2}{3}$",
+                    "Substitute and solve for $B$ and $G$: $\\frac{3}{5}B = \\frac{2}{3} (\\frac{3}{5}B + \\frac{1}{4}G) \\implies \\frac{1}{5}B = \\frac{1}{6}G$.",
+                    "The simplified ratio is $\\frac{B}{G} = \\frac{5}{6}$.",
+                    "For $B_T$ and $G_T$ to be integers, $B$ must be a multiple of $5$ and $G$ must be a multiple of $4$.",
+                    "The smallest $B$ and $G$ satisfying $\\frac{B}{G} = \\frac{5}{6}$ where $G$ is a multiple of $4$: $G=12$. If $G=12$, then $B=10$.",
+                ],
+                answer: "Minimum Total: $B + G = 10 + 12 = 22$.",
+            },
+            {
+                title: "Example Problem 2",
+                problem: "In a club, $\\frac{4}{7}$ of the boys participate in chess, while $\\frac{1}{3}$ of the girls participate as well. In the chess group, exactly $\\frac{3}{5}$ of the participants are boys. What is the minimum number of students in the club?",
+                steps: [
+                    "Let $B$ be the number of boys and $G$ be the number of girls.",
+                    "Chess boys: $B_C = \\frac{4}{7}B$. Chess girls: $G_C = \\frac{1}{3}G$.",
+                    "Ratio condition: $\\frac{B_C}{B_C + G_C} = \\frac{3}{5}$",
+                    "Substitute and solve: $\\frac{4}{7}B = \\frac{3}{5} (\\frac{4}{7}B + \\frac{1}{3}G) \\implies \\frac{8}{35}B = \\frac{1}{5}G$.",
+                    "The simplified ratio is $\\frac{B}{G} = \\frac{7}{8}$.",
+                    "For $B_C$ and $G_C$ to be integers, $B$ must be a multiple of $7$ and $G$ must be a multiple of $3$.",
+                    "The smallest $B$ and $G$ satisfying $\\frac{B}{G} = \\frac{7}{8}$ where $G$ is a multiple of $3$: $G=24$. If $G=24$, then $B=21$.",
+                ],
+                answer: "Minimum Total: $B + G = 21 + 24 = 45$.",
+            },
+            {
+                title: "Example Problem 3",
+                problem: "In a science workshop, $\\frac{5}{8}$ of the boys join the robotics project, and $\\frac{2}{9}$ of the girls join it too. In the robotics group, exactly $\\frac{4}{7}$ of the members are boys. What is the minimum total number of students?",
+                steps: [
+                    "Let $B$ be the number of boys and $G$ be the number of girls.",
+                    "Robotics boys: $B_R = \\frac{5}{8}B$. Robotics girls: $G_R = \\frac{2}{9}G$.",
+                    "Ratio condition: $\\frac{B_R}{B_R + G_R} = \\frac{4}{7}$",
+                    "Substitute and solve: $\\frac{5}{8}B = \\frac{4}{7} (\\frac{5}{8}B + \\frac{2}{9}G) \\implies \\frac{15}{56}B = \\frac{8}{63}G$.",
+                    "The simplified ratio is $\\frac{B}{G} = \\frac{64}{135}$.",
+                    "For $B_R$ and $G_R$ to be integers, $B$ must be a multiple of $8$ and $G$ must be a multiple of $9$.",
+                    "The minimum values satisfying all conditions are $B=64$ and $G=135$.",
+                ],
+                answer: "Minimum Total: $B + G = 64 + 135 = 199$.",
+            },
+        ];
+
+        const practiceData = [
+            {
+                id: 1, question: "In a class, $\\frac{3}{4}$ of the boys and $\\frac{2}{5}$ of the girls join the math club. In the club, $\\frac{5}{9}$ of the members are boys. What is the minimum number of students in the class?",
+                options: ["A) 45", "B) 50", "C) 55", "D) 60"], correct: "B) 50",
+                solution: "Ratio: $\\frac{3/4 B}{3/4 B + 2/5 G} = \\frac{5}{9}$. Solving gives $\\frac{B}{G} = \\frac{2}{3}$. Since $B$ must be a multiple of $4$ and $G$ a multiple of $5$, the minimum solution is $B=20, G=30$. Total $50$.",
+            },
+            {
+                id: 2, question: "In a school choir, $\\frac{2}{3}$ of the boys and $\\frac{1}{6}$ of the girls participate. Of the choir members, $\\frac{3}{4}$ are boys. What is the minimum total number of students?",
+                options: ["A) 18", "B) 21", "C) 24", "D) 27"], correct: "B) 21",
+                solution: "Ratio: $\\frac{2/3 B}{2/3 B + 1/6 G} = \\frac{3}{4}$. Solving gives $\\frac{B}{G} = \\frac{3}{4}$. Since $B$ must be a multiple of $3$ and $G$ a multiple of $6$, the minimum solution is $B=9, G=12$. Total $21$.",
+            },
+            {
+                id: 3, question: "In a computer club, $\\frac{1}{2}$ of the boys and $\\frac{3}{10}$ of the girls take part in coding sessions. Within the coding group, $\\frac{7}{12}$ are boys. Find the minimum number of students in the class.",
+                options: ["A) 88", "B) 92", "C) 96", "D) 100"], correct: "B) 92",
+                solution: "Ratio: $\\frac{1/2 B}{1/2 B + 3/10 G} = \\frac{7}{12}$. Solving gives $\\frac{B}{G} = \\frac{21}{25}$. $B$ must be a multiple of $2$, $G$ a multiple of $10$. The minimum solution is $B=42, G=50$. Total $92$.",
+            },
+            {
+                id: 4, question: "In a swimming program, $\\frac{5}{6}$ of the boys and $\\frac{1}{4}$ of the girls attend lessons. In the lessons group, $\\frac{4}{7}$ of the students are boys. What is the least possible number of students?",
+                options: ["A) 84", "B) 88", "C) 92", "D) 96"], correct: "A) 84",
+                solution: "Ratio: $\\frac{5/6 B}{5/6 B + 1/4 G} = \\frac{4}{7}$. Solving gives $\\frac{B}{G} = \\frac{2}{5}$. $B$ must be a multiple of $6$, $G$ a multiple of $4$. The minimum solution is $B=24, G=60$. Total $84$.",
+            },
+            {
+                id: 5, question: "At a summer camp, $\\frac{3}{8}$ of the boys and $\\frac{2}{7}$ of the girls join the hiking team. In the team, $\\frac{3}{5}$ of the members are boys. What is the minimum total number of campers?",
+                options: ["A) 15", "B) 16", "C) 18", "D) 20"], correct: "A) 15",
+                solution: "Ratio: $\\frac{3/8 B}{3/8 B + 2/7 G} = \\frac{3}{5}$. Solving gives $\\frac{B}{G} = \\frac{8}{7}$. $B$ must be a multiple of $8$, $G$ a multiple of $7$. The minimum solution is $B=8, G=7$. Total $15$.",
+            },
+            {
+                id: 6, question: "In a language club, $\\frac{4}{9}$ of the boys and $\\frac{1}{3}$ of the girls take Spanish lessons. In the Spanish group, $\\frac{6}{11}$ are boys. Find the minimum class size.",
+                options: ["A) 54", "B) 57", "C) 60", "D) 63"], correct: "B) 57",
+                solution: "Ratio: $\\frac{4/9 B}{4/9 B + 1/3 G} = \\frac{6}{11}$. Solving gives $\\frac{B}{G} = \\frac{9}{10}$. $B$ must be a multiple of $9$, $G$ a multiple of $3$. The minimum solution is $B=27, G=30$. Total $57$.",
+            },
+            {
+                id: 7, question: "In a music workshop, $\\frac{2}{5}$ of the boys and $\\frac{1}{4}$ of the girls play violin. Among violin players, $\\frac{3}{7}$ are boys. What is the fewest number of students?",
+                options: ["A) 47", "B) 50", "C) 53", "D) 56"], correct: "A) 47",
+                solution: "Ratio: $\\frac{2/5 B}{2/5 B + 1/4 G} = \\frac{3}{7}$. Solving gives $\\frac{B}{G} = \\frac{15}{32}$. $B$ must be a multiple of $5$, $G$ a multiple of $4$. The minimum solution is $B=15, G=32$. Total $47$.",
+            },
+            {
+                id: 8, question: "In a volunteer group, $\\frac{3}{7}$ of the boys and $\\frac{2}{9}$ of the girls participate in community service. Among the participants, $\\frac{5}{8}$ are boys. What is the minimum number of students in the school?",
+                options: ["A) 144", "B) 148", "C) 151", "D) 155"], correct: "C) 151",
+                solution: "Ratio: $\\frac{3/7 B}{3/7 B + 2/9 G} = \\frac{5}{8}$. Solving gives $\\frac{B}{G} = \\frac{70}{81}$. $B$ must be a multiple of $7$, $G$ a multiple of $9$. The minimum solution is $B=70, G=81$. Total $151$.",
+            },
+            {
+                id: 9, question: "In a reading club, $\\frac{4}{6}$ of the boys and $\\frac{1}{5}$ of the girls join. Of all reading club members, $\\frac{2}{3}$ are boys. What is the minimum number of students?",
+                options: ["A) 14", "B) 16", "C) 18", "D) 20"], correct: "B) 16",
+                solution: "Ratio: $\\frac{2/3 B}{2/3 B + 1/5 G} = \\frac{2}{3}$. Solving gives $\\frac{B}{G} = \\frac{3}{5}$. $B$ must be a multiple of $6$, $G$ a multiple of $5$. The minimum solution is $B=6, G=10$. Total $16$.",
+            },
+            {
+                id: 10, question: "In a debate team, $\\frac{3}{10}$ of the boys and $\\frac{2}{5}$ of the girls participate. In the debate team, $\\frac{3}{7}$ of the members are boys. What is the minimum possible class size?",
+                options: ["A) 18", "B) 20", "C) 22", "D) 24"], correct: "B) 20",
+                solution: "Ratio: $\\frac{3/10 B}{3/10 B + 2/5 G} = \\frac{3}{7}$. Solving gives $B=G$. $B$ must be a multiple of $10$, $G$ a multiple of $5$. The minimum solution is $B=10, G=10$. Total $20$.",
+            },
+        ];
+
+        // --- 2. GAME STATE MANAGEMENT ---
+        let gameState = {
+            screen: 'intro', // 'intro', 'name', 'examples', 'practice', 'score'
+            userName: '',
+            currentExampleIndex: 0,
+            currentQuestionIndex: 0,
+            score: 0,
+            userAnswers: new Array(practiceData.length).fill(null), // Stores selected option index (0-4) or null
+            showSolution: false,
+            isReading: false, // Track if TTS is active for intro
+        };
+
+        // --- 3. TTS Setup and Control ---
+
+        let ttsVoice = null;
+        let readingIndex = 0;
+
+        function setTTSVoice() {
+            // Priority 1: Young US English Female voice (e.g., Zira, Samantha, Ava)
+            const voices = window.speechSynthesis.getVoices();
+            // Using common US English female voice names for a younger, friendly tone
+            const preferredNames = ['Zira', 'Samantha', 'Ava', 'Serena']; 
+            
+            const usFemaleVoice = voices.find(v => 
+                v.lang === 'en-US' && 
+                preferredNames.some(name => v.name.includes(name))
+            );
+
+            // Priority 2: Any US English voice
+            const usVoice = voices.find(v => v.lang === 'en-US');
+
+            // Priority 3: Any English voice
+            const englishVoice = voices.find(v => v.lang.startsWith('en'));
+
+            // Final fallback
+            ttsVoice = usFemaleVoice || usVoice || englishVoice || voices[0];
+            
+            // Re-render in case voices were loaded asynchronously
+            if (gameState.screen === 'intro' && !gameState.isReading) {
+                render(); 
+            }
+        }
+
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = setTTSVoice;
+        }
+        // Initial check for voices
+        setTTSVoice(); 
+
+        /**
+         * Starts the sequential reading of the motivational text.
+         */
+        function startReading() {
+            // CRITICAL: Check if a voice is available before proceeding.
+            if (!ttsVoice) {
+                console.warn('TTS: No voice available. Skipping reading.');
+                skipReading(); 
+                return;
+            }
+
+            speechSynthesis.cancel();
+            readingIndex = 0; // Start from the beginning
+            gameState.isReading = true;
+            render(); // Update UI to show the start of reading state
+            readNextMotivationalScreen();
+        }
+
+        /**
+         * Reads the current segment of the motivational text.
+         */
+        function readNextMotivationalScreen() {
+            if (!gameState.isReading || readingIndex >= motivationalText.length || !ttsVoice) {
+                gameState.isReading = false;
+                render(); // Final render when finished or skipped
+                return;
+            }
+
+            const text = motivationalText[readingIndex].replace(/\*\*/g, ''); 
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.voice = ttsVoice;
+            utterance.rate = 0.95; // Slightly slower for emphasis
+            
+            readingIndex++; // Advance index for the next call
+            
+            // Re-render here *before* speaking to visually update the text right as the reading starts for this segment.
+            // This is the key fix to ensure the screen content keeps up with the TTS.
+            render(); 
+
+            utterance.onend = () => {
+                if (gameState.isReading) { 
+                    if (readingIndex < motivationalText.length) {
+                        // Wait a short moment before reading the next paragraph
+                        setTimeout(readNextMotivationalScreen, 500); 
+                    } else {
+                        // Finished reading all parts
+                        gameState.isReading = false;
+                        render(); 
+                    }
+                }
+            };
+            
+            // --- FIX: Filter out the 'interrupted' error which is expected when using cancel() ---
+            utterance.onerror = (e) => {
+                if (e.error === 'interrupted') {
+                    // Ignore this specific error, as it is caused by intended interruption (e.g., clicking skip)
+                    console.warn('TTS warning: Speech was intentionally interrupted by user action.');
+                } else {
+                    console.error('TTS error:', e.error || 'Unknown error occurred. Cannot speak this text.', e); 
+                    gameState.isReading = false;
+                    render();
+                }
+            };
+            // --------------------------------------------------------------------------------------
+
+            speechSynthesis.speak(utterance);
+        }
+        
+        function readScoreFeedback(text) {
+            speechSynthesis.cancel();
+            if (ttsVoice) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.voice = ttsVoice;
+                utterance.rate = 1.0; 
+                
+                // --- FIX: Filter out the 'interrupted' error ---
+                utterance.onerror = (e) => {
+                    if (e.error !== 'interrupted') {
+                        console.error('TTS error during score reading:', e.error || 'Unknown error occurred.', e); 
+                    }
+                };
+                // ------------------------------------------------
+
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        function skipReading() {
+            speechSynthesis.cancel();
+            gameState.isReading = false;
+            readingIndex = motivationalText.length; // Jump to the end
+            render();
+        }
+
+        // --- MathJax Safe Typeset Function ---
+
+        function safeMathJaxTypeset(element) {
+            const mathJax = window.MathJax;
+
+            if (mathJax && typeof mathJax.typesetPromise === 'function' && mathJax.startup) {
+                // Clear the previous content and update the document before typesetting
+                mathJax.startup.document.clear();
+                mathJax.startup.document.updateDocument();
+                
+                mathJax.typesetPromise([element])
+                    .then(() => {
+                        // Only show content after MathJax is rendered
+                        document.getElementById('app').style.opacity = 1;
+                    })
+                    .catch(error => {
+                        console.error("MathJax typesetting failed:", error);
+                        document.getElementById('app').style.opacity = 1;
+                    });
+            } else {
+                // Fallback for slower loading
+                setTimeout(() => {
+                    safeMathJaxTypeset(element);
+                }, 100); 
+            }
+        }
+
+        // --- 4. GAME LOGIC ---
+
+        function startGame() {
+            skipReading(); // Ensure reading stops if still active
+            gameState.screen = 'name';
+            render();
+        }
+
+        function submitName() {
+            const nameInput = document.getElementById('userNameInput');
+            const name = nameInput.value.trim();
+            if (name) {
+                gameState.userName = name;
+                gameState.screen = 'examples';
+                render();
+            } else {
+                nameInput.classList.add('border-red-500');
+            }
+        }
+
+        function nextExample() {
+            if (gameState.currentExampleIndex < exampleData.length - 1) {
+                gameState.currentExampleIndex++;
+            } else {
+                gameState.screen = 'practice';
+            }
+            render();
+        }
+
+        function selectOption(optionIndex) {
+            if (gameState.screen === 'practice' && !gameState.showSolution) {
+                gameState.userAnswers[gameState.currentQuestionIndex] = optionIndex;
+                render();
+            }
+        }
+
+        function toggleSolution() {
+            gameState.showSolution = !gameState.showSolution;
+            render();
+        }
+
+        /**
+         * Advances to the next question or the score screen.
+         */
+        function nextQuestion() {
+            const currentQIndex = gameState.currentQuestionIndex;
+            const selectedIndex = gameState.userAnswers[currentQIndex];
+
+            // If an answer is selected OR the solution is being shown, proceed.
+            if (selectedIndex === null && !gameState.showSolution) {
+                return;
+            }
+
+            gameState.showSolution = false; 
+
+            if (currentQIndex < practiceData.length - 1) {
+                gameState.currentQuestionIndex++;
+                render();
+            } else {
+                // Final calculation and go to score screen
+                calculateFinalScore();
+                gameState.screen = 'score';
+                render();
+            }
+        }
+
+        /**
+         * Calculates the final score based only on the userAnswers array at the end.
+         */
+        function calculateFinalScore() {
+            let finalScore = 0;
+            practiceData.forEach((q, index) => {
+                const selectedIndex = gameState.userAnswers[index];
+                // Check if selectedIndex is a number (a valid option index 0, 1, 2, or 3)
+                if (typeof selectedIndex === 'number' && selectedIndex >= 0) { 
+                    if (q.options[selectedIndex] === q.correct) {
+                        finalScore++;
+                    }
+                }
+            });
+            gameState.score = finalScore;
+        }
+
+        // --- 5. RENDERING FUNCTIONS (English) ---
+
+        function renderHeader(subtitle) {
+            return `
+                <div class="mb-6 text-center">
+                    <h1 class="text-3xl sm:text-4xl font-extrabold text-blue-700">AMC 8 Review in Topics</h1>
+                    <h2 class="text-xl sm:text-2xl font-semibold text-gray-600 mt-2">${subtitle}</h2>
+                    <hr class="mt-4 border-2 border-blue-200 rounded-full">
+                </div>
+            `;
+        }
+        
+        function renderIntro() {
+            let textToDisplay = '';
+            let currentSegmentIndex = 0;
+
+            if (gameState.isReading) {
+                // If reading is active, display the segment currently being read (index-1)
+                currentSegmentIndex = Math.max(0, readingIndex - 1);
+                textToDisplay = motivationalText[currentSegmentIndex];
+            } else {
+                // FIX: If not reading, always display the first segment [0].
+                currentSegmentIndex = 0;
+                textToDisplay = motivationalText[0];
+            }
+
+            const isFinished = readingIndex >= motivationalText.length;
+            
+            let buttonSection;
+            if (isFinished && !gameState.isReading) {
+                buttonSection = `
+                    <div class="text-center pt-8">
+                        <button onclick="startGame()" class="btn-primary w-full sm:w-auto">
+                            Start Learning
+                        </button>
+                    </div>
+                `;
+            } else if (gameState.isReading) {
+                // Displaying the segment currently being read or just finished reading
+                buttonSection = `
+                    <div class="text-center pt-8 flex flex-col space-y-3">
+                        <div class="text-sm text-blue-500 font-medium">Reading Segment ${Math.min(readingIndex, motivationalText.length)} / ${motivationalText.length}...</div>
+                        <button onclick="skipReading()" class="btn-secondary w-full sm:w-auto">
+                            Stop Reading and Skip
+                        </button>
+                    </div>
+                `;
+            } else {
+                // Not reading and not finished (initial state)
+                const ttsAvailable = !!ttsVoice;
+                const buttonClass = ttsAvailable ? 'btn-primary' : 'btn-secondary opacity-50 cursor-not-allowed';
+                
+                buttonSection = `
+                    <div class="text-center pt-8 flex flex-col sm:flex-row justify-center space-y-3 sm:space-y-0 sm:space-x-4">
+                        <button onclick="startReading()" class="${buttonClass} w-full sm:w-auto" ${!ttsAvailable ? 'disabled' : ''}>
+                            🎙️ Start Reading (TTS) ${!ttsAvailable ? ' (Loading Voice...)' : ''}
+                        </button>
+                        <button onclick="skipReading()" class="btn-secondary w-full sm:w-auto">
+                            Skip to Content
+                        </button>
+                    </div>
+                `;
+            }
+
+            return `
+                ${renderHeader('Translate Word Problems to a One-variable Equation')}
+                <div class="card max-w-2xl mx-auto">
+                    <h3 class="text-xl font-bold mb-4 text-blue-600">The Call to Excellence: Mathematics as the Foundation of Future Success</h3>
+                    <div class="math-text space-y-4">
+                        <!-- We use an ID here so we can update this text block without re-rendering the whole card -->
+                        <p id="reading-text" class="text-lg text-gray-700 p-4 bg-blue-50 rounded-xl transition duration-500 ease-in-out border-l-4 border-blue-500">
+                            ${textToDisplay}
+                        </p>
+                        ${buttonSection}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderNameInput() {
+            return `
+                ${renderHeader('Translate Word Problems to a One-variable Equation')}
+                <div class="card max-w-md mx-auto">
+                    <h3 class="text-2xl font-semibold mb-6 text-blue-600">Enter Your Name</h3>
+                    <input type="text" id="userNameInput" placeholder="Your Name" class="w-full p-3 mb-6 border-2 border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                    <button onclick="submitName()" class="btn-primary w-full">
+                        Start Review
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderExamples() {
+            const index = gameState.currentExampleIndex;
+            const example = exampleData[index];
+            const isLast = index === exampleData.length - 1;
+
+            const nextButtonText = isLast ? 'Start Practice Questions' : 'Next Example';
+
+            const stepsHtml = example.steps.map((step, i) => `
+                <li class="mb-2 p-2 bg-gray-50 rounded-lg border-l-4 border-blue-300">
+                    <span class="font-semibold text-blue-800">${i + 1}.</span> ${step}
+                </li>
+            `).join('');
+            
+            const answerHtml = `<p class="mt-4 text-xl font-bold p-3 bg-green-100 rounded-lg border-2 border-green-500 text-green-700">Answer: ${example.answer}</p>`;
+
+
+            return `
+                ${renderHeader('Example Analysis: Ratio and Fractional Word Problems')}
+                <div class="card mx-auto">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 border-b pb-4">
+                        <h3 class="text-xl sm:text-2xl font-bold text-blue-600">${example.title} (Example ${index + 1} of ${exampleData.length})</h3>
+                        <span class="text-lg font-medium text-gray-600 mt-2 sm:mt-0">Welcome, ${gameState.userName}!</span>
+                    </div>
+
+                    <p class="math-text text-lg sm:text-xl font-medium mb-6 p-4 bg-blue-50 rounded-xl border-l-4 border-blue-500">${example.problem}</p>
+
+                    <div class="mt-8">
+                        <h4 class="text-xl font-bold text-gray-700 mb-3">Solution Steps:</h4>
+                        <ol class="list-none space-y-2 math-text">${stepsHtml}</ol>
+                        ${answerHtml}
+                    </div>
+
+                    <div class="text-center mt-10">
+                        <button onclick="nextExample()" class="btn-primary w-full sm:w-auto">
+                            ${nextButtonText}
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPractice() {
+            const index = gameState.currentQuestionIndex;
+            const question = practiceData[index];
+            const isLast = index === practiceData.length - 1;
+            const selectedOptionIndex = gameState.userAnswers[index]; 
+
+            const optionsHtml = question.options.map((option, i) => `
+                <button 
+                    onclick="selectOption(${i})" 
+                    class="option-button w-full text-left p-4 mb-3 border-2 border-blue-400 rounded-xl transition duration-150 ease-in-out bg-blue-100 text-gray-800
+                    ${selectedOptionIndex === i ? 'selected-option' : 'hover:bg-blue-200'}">
+                    ${option}
+                </button>
+            `).join('');
+
+            const solutionHtml = gameState.showSolution ? `
+                <div class="mt-6 p-4 bg-yellow-50 border-2 border-yellow-400 rounded-xl shadow-md">
+                    <h5 class="text-lg font-bold text-yellow-800 mb-2">Answer and Solution:</h5>
+                    <p class="math-text font-semibold text-green-700">Correct Answer: ${question.correct}</p>
+                    <p class="math-text text-yellow-900 mt-2">${question.solution}</p>
+                </div>
+            ` : '';
+
+            const nextButtonText = isLast ? 'Submit and Get Score' : 'Next Question';
+            
+            // The Next Question button is disabled if no answer is selected AND the solution is not visible.
+            const isNextDisabled = selectedOptionIndex === null && !gameState.showSolution;
+
+            return `
+                ${renderHeader('AMC 8 Topic Practice')}
+                <div class="card mx-auto">
+                    <div class="flex justify-between items-center mb-6 border-b pb-4">
+                        <h3 class="text-xl sm:text-2xl font-bold text-blue-600">Practice Question ${index + 1} of ${practiceData.length}</h3>
+                        <!-- Note: Score is only calculated on the final screen now, avoiding intermediate re-renders -->
+                        <span class="text-lg font-medium text-gray-600">Progress: ${index}/${practiceData.length}</span>
+                    </div>
+
+                    <p class="math-text text-lg sm:text-xl font-medium mb-8 p-4 bg-blue-50 rounded-xl border-l-4 border-blue-500">${question.question}</p>
+
+                    <div class="options-container space-y-3">
+                        ${optionsHtml}
+                    </div>
+
+                    ${solutionHtml}
+
+                    <div class="flex flex-col sm:flex-row justify-center space-y-3 sm:space-y-0 sm:space-x-4 mt-8">
+                        <button onclick="toggleSolution()" class="btn-secondary w-full sm:w-auto">
+                            ${gameState.showSolution ? 'Hide Solution' : 'Show Answer & Steps'}
+                        </button>
+                        <!-- Ensured the main action button is always blue primary style -->
+                        <button onclick="nextQuestion()" class="btn-primary w-full sm:w-auto ${isNextDisabled ? 'opacity-50 cursor-not-allowed' : ''}" ${isNextDisabled ? 'disabled' : ''}>
+                            ${nextButtonText}
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderScore() {
+            const score = gameState.score;
+            const total = practiceData.length;
+            const percentage = ((score / total) * 100).toFixed(0);
+
+            let feedbackTitle = "";
+            let feedbackMessage = "";
+            let color = "";
+
+            if (score === total) {
+                feedbackTitle = "Outstanding Achievement!";
+                feedbackMessage = `Your perfect score of ${score} out of ${total} is truly exemplary! You've mastered translating complex word problems into single-variable equations. This level of mathematical excellence will open doors to AP and Honors classes. Keep this incredible momentum going!`;
+                color = "text-green-600";
+            } else if (score >= total * 0.8) {
+                feedbackTitle = "Excellent Work!";
+                feedbackMessage = `A fantastic score of ${score} out of ${total}, ${gameState.userName}! You are clearly proficient in this topic. Review the few questions you missed, continue to solidify your algebraic foundation, and you'll be unstoppable in the AMC 8.`;
+                color = "text-yellow-600";
+            } else if (score >= total * 0.5) {
+                feedbackTitle = "Great Effort!";
+                feedbackMessage = `A score of ${score} out of ${total} is a solid start. This indicates a good understanding, but with more focused practice on the steps, you can easily bridge the gap. Remember: consistent effort transforms potential into performance! Let's review the solutions and try again.`;
+                color = "text-orange-600";
+            } else {
+                feedbackTitle = "Focused Practice Needed!";
+                feedbackMessage = `Your score of ${score} out of ${total} shows you are just beginning to grasp this key topic. Every great mathematician started somewhere! Re-examine the Example Problems and their detailed steps. Don't be discouraged; use this as motivation to push yourself harder than the ordinary student.`;
+                color = "text-red-600";
+            }
+            
+            // Text to be read by TTS (Auto-reading feature)
+            const fullFeedbackText = `${feedbackTitle}. Your final score is ${score} out of ${total}, which is ${percentage} percent. Dear ${gameState.userName}, ${feedbackMessage}`;
+            setTimeout(() => readScoreFeedback(fullFeedbackText), 100);
+
+
+            return `
+                ${renderHeader('Review Complete! AMC 8 Mastery Check')}
+                <div class="card max-w-xl mx-auto text-center">
+                    <h3 class="text-2xl sm:text-3xl font-extrabold mb-4 ${color}">${feedbackTitle}</h3>
+                    <div class="text-4xl sm:text-5xl font-bold mb-6 ${color}">${score}/${total} (${percentage}%)</div>
+                    
+                    <p class="text-base sm:text-lg text-gray-700 mb-8 p-4 bg-blue-50 rounded-xl border-l-4 border-blue-500">
+                        Dear ${gameState.userName}, ${feedbackMessage}
+                        <br><br>
+                        Continue to strive for excellence and distinguish yourself from the average. You are on the path to becoming an **exceptional** student!
+                    </p>
+                    
+                    <button onclick="window.location.reload()" class="btn-primary w-full">
+                        Restart Review
+                    </button>
+
+                    <div id="shareMessage" class="mt-4 text-green-500 font-semibold hidden">Link copied! Share it with friends and fellow high achievers!</div>
+                </div>
+            `;
+        }
+
+
+        function render() {
+            const app = document.getElementById('app');
+            const requiresMathJax = ['examples', 'practice', 'score'].includes(gameState.screen);
+            
+            let contentHtml = '';
+
+            switch (gameState.screen) {
+                case 'intro':
+                    contentHtml = renderIntro();
+                    break;
+                case 'name':
+                    if (gameState.isReading) skipReading(); 
+                    contentHtml = renderNameInput();
+                    break;
+                case 'examples':
+                    if (gameState.isReading) skipReading();
+                    contentHtml = renderExamples();
+                    break;
+                case 'practice':
+                    if (gameState.isReading) skipReading();
+                    contentHtml = renderPractice();
+                    break;
+                case 'score':
+                    if (gameState.isReading) skipReading();
+                    contentHtml = renderScore(); 
+                    break;
+            }
+
+            // Optimization for Intro Screen
+            if (gameState.screen === 'intro' && gameState.isReading) {
+                // If we are actively reading the intro, only update the changing text block
+                // to avoid re-rendering the whole page and causing a flicker.
+                const currentSegmentIndex = readingIndex - 1;
+                const textToDisplay = motivationalText[Math.max(0, currentSegmentIndex)] || motivationalText[0];
+                const readingTextElement = document.getElementById('reading-text');
+
+                if (readingTextElement) {
+                     // Fade out the old text and update content immediately, then fade back in.
+                    readingTextElement.style.opacity = 0;
+                    setTimeout(() => {
+                        // Ensure we remove the bold marks for cleaner reading display
+                        readingTextElement.innerHTML = textToDisplay.replace(/\*\*/g, ''); 
+                        readingTextElement.style.opacity = 1;
+                    }, 50); // Small delay for visual effect
+                } else {
+                    // If the element hasn't been rendered yet, do a full render.
+                    app.innerHTML = contentHtml;
+                }
+                // No MathJax typesetting is needed here.
+            } else {
+                // For all other screens (or when intro reading is done), do a full render.
+                app.innerHTML = contentHtml;
+                
+                if (requiresMathJax) {
+                    // Only hide content and trigger MathJax for screens that need it.
+                    app.style.opacity = 0; 
+                    safeMathJaxTypeset(app);
+                } else {
+                    // For Name screen (and finished Intro), show immediately.
+                    app.style.opacity = 1;
+                }
+            }
+        }
+
+        // --- 6. INITIALIZATION ---
+
+        window.onload = () => {
+             render();
+        };
+
+        // Expose functions globally for HTML onclick
+        window.startGame = startGame;
+        window.submitName = submitName;
+        window.nextExample = nextExample;
+        window.selectOption = selectOption;
+        window.toggleSolution = toggleSolution;
+        window.nextQuestion = nextQuestion;
+        window.startReading = startReading;
+        window.skipReading = skipReading;
+    </script>
+</body>
+</html>
